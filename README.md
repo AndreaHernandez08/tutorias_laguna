@@ -1,6 +1,6 @@
 # Tutorías Laguna 📚
 
-![CI](https://github.com/TU_USUARIO/tutorias-laguna/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/AndreaHernandez08/tutorias_laguna/actions/workflows/ci.yml/badge.svg)
 
 **Proyecto #7 del catálogo: Tutorías entre estudiantes. Entidad: `Tutoria`**
 Desarrollo Web Fullstack I, Proyecto Final
@@ -30,7 +30,7 @@ App MERN donde estudiantes de La Laguna (Torreón, Gómez Palacio, Lerdo) public
 ## 📁 Estructura
 
 ```
-tutorias-laguna/
+tutorias_laguna/
 ├── .github/workflows/ci.yml   # CI: pruebas del backend + build del frontend
 ├── backend/
 │   ├── src/
@@ -237,8 +237,8 @@ sudo setsebool -P httpd_can_network_connect 1
 ### 5. Clonar el repo y levantar la API con PM2
 ```bash
 cd ~
-git clone https://github.com/USUARIO/tutorias-laguna.git
-cd tutorias-laguna/backend
+git clone https://github.com/AndreaHernandez08/tutorias_laguna.git
+cd tutorias_laguna/backend
 npm ci --omit=dev
 
 cp .env.example .env
@@ -258,7 +258,7 @@ curl http://127.0.0.1:3000/api/health
 
 ### 6. Build del frontend
 ```bash
-cd ~/tutorias-laguna/frontend
+cd ~/tutorias_laguna/frontend
 echo "VITE_API_URL=/api" > .env.production
 npm ci
 npm run build
@@ -269,7 +269,7 @@ sudo restorecon -Rv /var/www/tutorias     # contexto SELinux correcto
 
 ### 7. Nginx
 ```bash
-sudo cp ~/tutorias-laguna/deploy/nginx-tutorias.conf /etc/nginx/conf.d/tutorias.conf
+sudo cp ~/tutorias_laguna/deploy/nginx-tutorias.conf /etc/nginx/conf.d/tutorias.conf
 ```
 En Rocky/Oracle Linux, `/etc/nginx/nginx.conf` ya trae un bloque `server { listen 80 default_server; ... }`. **Comenta o borra ese bloque** para que no choque con el nuestro:
 ```bash
@@ -291,7 +291,7 @@ ssh -i C:\ruta\llave.key -L 8080:127.0.0.1:80 rocky@IP_PUBLICA
 
 ### 🔁 Redeploy (después de un `git push`)
 ```bash
-cd ~/tutorias-laguna && git pull
+cd ~/tutorias_laguna && git pull
 cd backend && npm ci --omit=dev && pm2 restart tutorias-api
 cd ../frontend && npm ci && npm run build && sudo cp -r dist/* /var/www/tutorias/ && sudo restorecon -Rv /var/www/tutorias
 ```

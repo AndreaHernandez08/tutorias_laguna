@@ -5,6 +5,8 @@
 **Proyecto #7 del catálogo: Tutorías entre estudiantes. Entidad: `Tutoria`**
 Desarrollo Web Fullstack I, Proyecto Final
 
+🌐 **En producción (OCI):** http://163.192.154.196
+
 App MERN donde estudiantes de La Laguna (Torreón, Gómez Palacio, Lerdo) publican y encuentran tutorías por **materia**, **modalidad** y **campus**. Usuarios registrados pueden publicar y editar sus tutorías, y solo el **admin** puede eliminarlas.
 
 | Capa | Tecnología |
@@ -183,77 +185,94 @@ Las contraseñas se definen en `backend/.env` (`SEED_ADMIN_PASSWORD`, `SEED_USER
 
 ## ☁️ Despliegue en OCI
 
-Probado con **Rocky Linux 9 / Oracle Linux 9**. Si el sistema operativo del lab es otro, cambia `dnf` por el gestor que use.
+**Producción:** http://163.192.154.196 · API: http://163.192.154.196/api/health
+
+| Dato | Valor |
+|---|---|
+| Instancia | `ServerFullStack` (VM.Standard.E5.Flex, 1 OCPU, 12 GB) |
+| Región | Mexico Central (Querétaro) |
+| Sistema operativo | Rocky Linux 9.6 (x86_64) |
+| Usuario SSH | `rocky` |
+| Puertos abiertos (Security List) | 22 (SSH) y 80 (HTTP) |
+
+```
+Navegador ──► Nginx :80 ──┬── /        → /var/www/tutorias (build de React)
+                          └── /api/*   → Node + Express :3000 (PM2) ──► MongoDB 127.0.0.1:27017
+```
 
 ### 0. En la consola de OCI
-1. Instancia en estado **Running**, con la llave SSH que descargaste al crearla.
-2. **Security List / NSG** de la subred, en Ingress Rules: TCP **22** y TCP **80** desde `0.0.0.0/0`.
-3. Anota la **IP pública**.
+1. Instancia en estado **Running** y su **IP pública**.
+2. Subnet → **Security** → *Default Security List* → **Add Ingress Rules**: Source `0.0.0.0/0`, TCP, puerto **80**. (El **22** ya viene por defecto.)
 
-### 1. Conectarse por SSH (PowerShell en Windows)
-```powershell
-ssh -i C:\ruta\a\tu-llave.key rocky@IP_PUBLICA
-# En Oracle Linux el usuario es "opc"
-```
-Si marca error de permisos de la llave en Windows:
-```powershell
-icacls C:\ruta\a\tu-llave.key /inheritance:r /grant:r "$($env:USERNAME):R"
+### 1. Conectarse por SSH (Git Bash en Windows)
+La llave privada (`.key`, sin `.pub`) se descarga al crear la instancia. Conviene copiarla fuera de OneDrive:
+```bash
+mkdir -p /c/llaves
+cp RUTA/ssh-key-AAAA-MM-DD.key /c/llaves/
+chmod 400 /c/llaves/ssh-key-AAAA-MM-DD.key
+ssh -i /c/llaves/ssh-key-AAAA-MM-DD.key rocky@163.192.154.196
 ```
 
-### 2. Paquetes base, Node 20, Git y Nginx
+### 2. Node 22, npm, Git, Nginx y PM2
+> Vite 8 necesita Node **22.12 o mayor**. En Rocky, `npm` es un paquete aparte de `nodejs`.
 ```bash
 sudo dnf update -y
-sudo dnf module enable -y nodejs:20
-sudo dnf install -y nodejs git nginx
+sudo dnf module reset -y nodejs
+sudo dnf module enable -y nodejs:22
+sudo dnf install -y nodejs npm git nginx nano
 sudo npm install -g pm2
-node -v && npm -v
+node -v && npm -v && pm2 -v
 ```
 
 ### 3. MongoDB en la misma instancia
 ```bash
-sudo tee /etc/yum.repos.d/mongodb-org-8.0.repo > /dev/null <<'EOF'
+sudo tee /etc/yum.repos.d/mongodb-org-8.0.repo > /dev/null <<'REPO'
 [mongodb-org-8.0]
 name=MongoDB Repository
-baseurl=https://repo.mongodb.org/yum/redhat/9/mongodb-org/8.0/$basearch/
+baseurl=https://repo.mongodb.org/yum/redhat/9/mongodb-org/8.0/x86_64/
 gpgcheck=1
 enabled=1
-gpgkey=https://pgp.mongodb.com/server-8.0.asc
-EOF
-
+gpgkey=https://www.mongodb.org/static/pgp/server-8.0.asc
+REPO
 sudo dnf install -y mongodb-org
 sudo systemctl enable --now mongod
-mongosh --eval "db.runCommand({ ping: 1 })"   # → ok: 1
+mongosh --quiet --eval "db.runCommand({ ping: 1 })"   # → { ok: 1 }
 ```
-Mongo queda escuchando solo en `127.0.0.1:27017`, que es lo correcto: el puerto no se abre al exterior.
+Mongo escucha solo en `127.0.0.1`: no queda expuesto a internet.
 
-### 4. Firewall y SELinux (Rocky/Oracle Linux)
+### 4. Firewall y SELinux
 ```bash
-sudo firewall-cmd --permanent --add-service=http
-sudo firewall-cmd --reload
+# Si firewalld está activo, abre HTTP (si dice "inactive" no hay nada que hacer)
+sudo systemctl is-active firewalld && sudo firewall-cmd --permanent --add-service=http && sudo firewall-cmd --reload
 # Permite que Nginx haga proxy a Node (sin esto /api da 502)
 sudo setsebool -P httpd_can_network_connect 1
 ```
 
-### 5. Clonar el repo y levantar la API con PM2
+### 5. Backend con PM2
 ```bash
 cd ~
 git clone https://github.com/AndreaHernandez08/tutorias_laguna.git
 cd tutorias_laguna/backend
 npm ci --omit=dev
-
-cp .env.example .env
-nano .env
-#   NODE_ENV=production
-#   JWT_SECRET=<cadena larga nueva>        (puedes generarla con: openssl rand -hex 32)
-#   CORS_ORIGIN=http://IP_PUBLICA
-#   SEED_*_PASSWORD=<contraseñas reales>
-
-npm run seed
+cat > .env <<ENV
+PORT=3000
+NODE_ENV=production
+MONGODB_URI=mongodb://127.0.0.1:27017/tutorias_laguna
+JWT_SECRET=$(openssl rand -hex 32)
+JWT_EXPIRES_IN=8h
+CORS_ORIGIN=http://163.192.154.196
+SEED_ADMIN_NOMBRE=Administrador
+SEED_ADMIN_EMAIL=admin@tutorias.mx
+SEED_ADMIN_PASSWORD=<contraseña admin>
+SEED_USER_NOMBRE=Usuario Demo
+SEED_USER_EMAIL=usuario@tutorias.mx
+SEED_USER_PASSWORD=<contraseña usuario>
+ENV
+npm run seed                      # → Tutorías insertadas: 10
 pm2 start ecosystem.config.cjs
 pm2 save
-pm2 startup        # copia y ejecuta el comando "sudo env PATH=..." que te imprime
-pm2 status         # tutorias-api → online
-curl http://127.0.0.1:3000/api/health
+pm2 startup                       # ejecutar la línea "sudo env PATH=..." que imprime
+curl -s http://127.0.0.1:3000/api/health
 ```
 
 ### 6. Build del frontend
@@ -264,52 +283,56 @@ npm ci
 npm run build
 sudo mkdir -p /var/www/tutorias
 sudo cp -r dist/* /var/www/tutorias/
-sudo restorecon -Rv /var/www/tutorias     # contexto SELinux correcto
+sudo restorecon -Rv /var/www/tutorias     # contexto SELinux para que Nginx pueda leerlos
 ```
 
 ### 7. Nginx
 ```bash
 sudo cp ~/tutorias_laguna/deploy/nginx-tutorias.conf /etc/nginx/conf.d/tutorias.conf
-```
-En Rocky/Oracle Linux, `/etc/nginx/nginx.conf` ya trae un bloque `server { listen 80 default_server; ... }`. **Comenta o borra ese bloque** para que no choque con el nuestro:
-```bash
-sudo nano /etc/nginx/nginx.conf
 sudo nginx -t
 sudo systemctl enable --now nginx
 sudo systemctl reload nginx
+curl -s http://127.0.0.1/api/health
 ```
+`nginx -t` muestra dos avisos `conflicting server name "_"` por el bloque de ejemplo de Rocky en `nginx.conf`. No afectan: nuestro `server` es `default_server` y es el que responde por la IP.
 
 ### 8. Probar
-Abre `http://IP_PUBLICA` en el navegador y prueba el flujo: login, listar y crear.
-API: `http://IP_PUBLICA/api/health`
+- http://163.192.154.196 → página de Tutorías Laguna con "API y base de datos en línea"
+- http://163.192.154.196/api/health → `{"ok":true,"servicio":"tutorias-laguna","mongo":"conectado",...}`
 
-**Plan B si el puerto 80 no abre** (túnel SSH):
-```powershell
-ssh -i C:\ruta\llave.key -L 8080:127.0.0.1:80 rocky@IP_PUBLICA
-# luego abre http://localhost:8080
-```
-
-### 🔁 Redeploy (después de un `git push`)
+### 🔁 Actualizar después de un merge a `main`
+En el servidor existe `~/actualizar.sh`:
 ```bash
-cd ~/tutorias_laguna && git pull
+#!/bin/bash
+set -e
+cd ~/tutorias_laguna
+git pull
 cd backend && npm ci --omit=dev && pm2 restart tutorias-api
-cd ../frontend && npm ci && npm run build && sudo cp -r dist/* /var/www/tutorias/ && sudo restorecon -Rv /var/www/tutorias
+cd ../frontend && npm ci && npm run build
+sudo cp -r dist/* /var/www/tutorias/
+sudo restorecon -Rv /var/www/tutorias > /dev/null
+echo "✅ Actualizado"
+curl -s http://127.0.0.1/api/health; echo
 ```
+Uso: `~/actualizar.sh`. No se vuelve a instalar nada ni se toca el `.env`.
 
 ### 🩺 Problemas comunes
 | Síntoma | Causa / solución |
 |---|---|
-| No abre la IP | Falta la regla del puerto 80 en la Security List o en firewalld |
+| No abre la IP | Falta la regla del puerto 80 en la Security List |
 | `502 Bad Gateway` en `/api` | PM2 caído (`pm2 logs tutorias-api`) o falta `setsebool -P httpd_can_network_connect 1` |
 | `403 Forbidden` en la página | Falta `restorecon` en `/var/www/tutorias` o no se copió `dist/` |
 | Recargar `/tutorias/123` da 404 | Falta `try_files ... /index.html` en Nginx |
 | La API no arranca | Mongo apagado: `sudo systemctl status mongod` |
+| `npm: command not found` | `sudo dnf install -y npm` |
+| `Status code: 404` al instalar Mongo | La `gpgkey` debe ser `https://www.mongodb.org/static/pgp/server-8.0.asc` |
+| SSH: `Permission denied (publickey)` | Usuario incorrecto (`rocky`) o se usó el `.pub` en vez del `.key` |
 | Error de CORS en local | `CORS_ORIGIN` en `backend/.env` debe ser `http://localhost:5173` |
 
 ---
 
 ## 🎬 Guion de demo (≤ 5 min)
-1. Abrir `http://IP_PUBLICA` y explicar en Inicio qué problema resuelve.
+1. Abrir http://163.192.154.196 y explicar en Inicio qué problema resuelve.
 2. Ir al **Listado** y filtrar por materia + modalidad.
 3. **Iniciar sesión** como `usuario`.
 4. **Publicar** una tutoría desde el formulario; redirige al detalle.

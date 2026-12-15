@@ -36,6 +36,12 @@ export default function TutoriasLista() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clave, reintento]);
 
+  // Mantiene la caja de búsqueda sincronizada si cambia la URL (ej. desde Inicio)
+  useEffect(() => {
+    setBusqueda(params.get('q') || '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clave]);
+
   const setFiltro = (nombre, valor) => {
     const nuevos = new URLSearchParams(params);
     if (valor) nuevos.set(nombre, valor);
@@ -58,64 +64,91 @@ export default function TutoriasLista() {
   return (
     <section>
       <div className="page-header">
-        <h1>Tutorías disponibles</h1>
-        <Link to="/tutorias/nueva" className="btn btn-primary">+ Publicar</Link>
-      </div>
-
-      <div className="card filtros">
-        <form onSubmit={buscar} className="buscador">
-          <input
-            type="search"
-            placeholder="Buscar por título, tutor o tema..."
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-          />
-          <button className="btn btn-primary" type="submit">Buscar</button>
-        </form>
-        <div className="grid-3">
-          <select value={filtros.materia} onChange={(e) => setFiltro('materia', e.target.value)} aria-label="Materia">
-            <option value="">Todas las materias</option>
-            {catalogos.materias.map((m) => <option key={m}>{m}</option>)}
-          </select>
-          <select value={filtros.modalidad} onChange={(e) => setFiltro('modalidad', e.target.value)} aria-label="Modalidad">
-            <option value="">Todas las modalidades</option>
-            {catalogos.modalidades.map((m) => <option key={m}>{m}</option>)}
-          </select>
-          <select value={filtros.campus} onChange={(e) => setFiltro('campus', e.target.value)} aria-label="Campus">
-            <option value="">Todos los campus</option>
-            {catalogos.campus.map((c) => <option key={c}>{c}</option>)}
-          </select>
+        <div>
+          <h1>Tutorías disponibles</h1>
+          <p className="muted">Consulta las tutorías publicadas y contacta directamente al tutor.</p>
         </div>
-        {hayFiltros && (
-          <button className="btn btn-link" onClick={limpiar}>Limpiar filtros</button>
-        )}
+        <Link to="/tutorias/nueva" className="btn btn-primary">Publicar tutoría</Link>
       </div>
 
-      {cargando ? (
-        <Estado tipo="loading" mensaje="Cargando tutorías..." />
-      ) : error ? (
-        <Estado tipo="error" mensaje={error}>
-          <button className="btn btn-ghost" onClick={() => setReintento((n) => n + 1)}>Reintentar</button>
-        </Estado>
-      ) : tutorias.length === 0 ? (
-        <Estado
-          tipo="vacio"
-          mensaje={hayFiltros ? 'No hay tutorías con esos filtros.' : 'Todavía no hay tutorías publicadas.'}
-        >
-          {hayFiltros ? (
-            <button className="btn btn-ghost" onClick={limpiar}>Quitar filtros</button>
-          ) : (
-            <Link to="/tutorias/nueva" className="btn btn-primary">Publica la primera</Link>
-          )}
-        </Estado>
-      ) : (
-        <>
-          <p className="muted">{tutorias.length} resultado(s)</p>
-          <div className="grid-cards">
-            {tutorias.map((t) => <TutoriaCard key={t._id} tutoria={t} />)}
+      <div className="con-lateral">
+        <aside className="panel filtros" aria-label="Filtros">
+          <h2 className="panel-titulo">Filtrar</h2>
+
+          <form onSubmit={buscar} className="field">
+            <label htmlFor="q">Buscar</label>
+            <div className="buscador">
+              <input
+                id="q"
+                type="search"
+                placeholder="Título, tutor o tema"
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+              />
+              <button className="btn btn-primary" type="submit">Ir</button>
+            </div>
+          </form>
+
+          <div className="field">
+            <label htmlFor="f-materia">Materia</label>
+            <select id="f-materia" value={filtros.materia} onChange={(e) => setFiltro('materia', e.target.value)}>
+              <option value="">Todas</option>
+              {catalogos.materias.map((m) => <option key={m}>{m}</option>)}
+            </select>
           </div>
-        </>
-      )}
+
+          <div className="field">
+            <label htmlFor="f-modalidad">Modalidad</label>
+            <select id="f-modalidad" value={filtros.modalidad} onChange={(e) => setFiltro('modalidad', e.target.value)}>
+              <option value="">Todas</option>
+              {catalogos.modalidades.map((m) => <option key={m}>{m}</option>)}
+            </select>
+          </div>
+
+          <div className="field">
+            <label htmlFor="f-campus">Campus</label>
+            <select id="f-campus" value={filtros.campus} onChange={(e) => setFiltro('campus', e.target.value)}>
+              <option value="">Todos</option>
+              {catalogos.campus.map((c) => <option key={c}>{c}</option>)}
+            </select>
+          </div>
+
+          {hayFiltros && (
+            <button type="button" className="btn btn-ghost" onClick={limpiar}>Limpiar filtros</button>
+          )}
+        </aside>
+
+        <div className="panel resultados">
+          <div className="panel-encabezado">
+            <span>
+              {cargando ? 'Cargando…' : `${tutorias.length} ${tutorias.length === 1 ? 'resultado' : 'resultados'}`}
+            </span>
+          </div>
+
+          {cargando ? (
+            <Estado tipo="loading" mensaje="Cargando tutorías..." />
+          ) : error ? (
+            <Estado tipo="error" mensaje={error}>
+              <button className="btn btn-ghost" onClick={() => setReintento((n) => n + 1)}>Reintentar</button>
+            </Estado>
+          ) : tutorias.length === 0 ? (
+            <Estado
+              tipo="vacio"
+              mensaje={hayFiltros ? 'No hay tutorías con esos filtros.' : 'Todavía no hay tutorías publicadas.'}
+            >
+              {hayFiltros ? (
+                <button className="btn btn-ghost" onClick={limpiar}>Quitar filtros</button>
+              ) : (
+                <Link to="/tutorias/nueva" className="btn btn-primary">Publica la primera</Link>
+              )}
+            </Estado>
+          ) : (
+            <div className="lista-filas">
+              {tutorias.map((t) => <TutoriaCard key={t._id} tutoria={t} />)}
+            </div>
+          )}
+        </div>
+      </div>
     </section>
   );
 }

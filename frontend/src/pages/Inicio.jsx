@@ -1,52 +1,118 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { getHealth } from '../services/api.js';
+import { Link, useNavigate } from 'react-router-dom';
+import { getHealth, getTutorias } from '../services/api.js';
+import { useCatalogos } from '../hooks/useCatalogos.js';
+import TutoriaCard from '../components/TutoriaCard.jsx';
 
 export default function Inicio() {
+  const navigate = useNavigate();
+  const { catalogos } = useCatalogos();
   const [api, setApi] = useState('verificando');
+  const [tutorias, setTutorias] = useState([]);
+  const [cargando, setCargando] = useState(true);
+  const [q, setQ] = useState('');
+  const [materia, setMateria] = useState('');
 
   useEffect(() => {
+    let cancel = false;
+
     getHealth()
-      .then((h) => setApi(h.ok && h.mongo === 'conectado' ? 'ok' : 'sin-mongo'))
-      .catch(() => setApi('caida'));
+      .then((h) => { if (!cancel) setApi(h.ok && h.mongo === 'conectado' ? 'ok' : 'sin-mongo'); })
+      .catch(() => { if (!cancel) setApi('caida'); });
+
+    getTutorias()
+      .then((data) => { if (!cancel) setTutorias(data); })
+      .catch(() => {})
+      .finally(() => { if (!cancel) setCargando(false); });
+
+    return () => {
+      cancel = true;
+    };
   }, []);
 
+  const buscar = (e) => {
+    e.preventDefault();
+    const params = new URLSearchParams();
+    if (q.trim()) params.set('q', q.trim());
+    if (materia) params.set('materia', materia);
+    navigate(`/tutorias${params.toString() ? `?${params}` : ''}`);
+  };
+
   const textoApi = {
-    verificando: 'Verificando API...',
-    ok: 'API y base de datos en línea',
-    'sin-mongo': 'API en línea, base de datos desconectada',
-    caida: 'No se pudo conectar con la API'
+    verificando: 'Verificando servicio…',
+    ok: 'Servicio en línea',
+    'sin-mongo': 'Base de datos desconectada',
+    caida: 'Sin conexión con el servidor'
   };
 
   return (
     <section>
-      <div className="hero">
-        <h1>Encuentra quién te explique esa materia que se te atora</h1>
+      {/* Encabezado con buscador */}
+      <div className="banner">
+        <h1>Tutorías entre estudiantes</h1>
         <p>
-          <strong>Tutorías Laguna</strong> conecta a estudiantes de Torreón, Gómez Palacio y Lerdo que necesitan
-          apoyo en una materia con compañeros que ya la dominan. Busca por materia, modalidad o campus, o publica tu
-          propia tutoría.
+          Encuentra apoyo académico con compañeros de Torreón, Gómez Palacio y Lerdo, o publica una
+          tutoría en la materia que dominas.
         </p>
-        <div className="hero-actions">
-          <Link to="/tutorias" className="btn btn-primary">Ver tutorías</Link>
-          <Link to="/tutorias/nueva" className="btn btn-ghost">Publicar una tutoría</Link>
-        </div>
-        <p className={`api-status api-${api}`}>● {textoApi[api]}</p>
+
+        <form className="banner-busqueda" onSubmit={buscar}>
+          <input
+            type="search"
+            placeholder="¿Qué tema necesitas? Ej. derivadas, SQL, inglés"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            aria-label="Tema"
+          />
+          <select value={materia} onChange={(e) => setMateria(e.target.value)} aria-label="Materia">
+            <option value="">Todas las materias</option>
+            {catalogos.materias.map((m) => <option key={m}>{m}</option>)}
+          </select>
+          <button className="btn btn-primary" type="submit">Buscar</button>
+        </form>
       </div>
 
-      <div className="features">
-        <div className="card">
-          <h3>🔎 Busca con filtros</h3>
-          <p className="muted">Filtra por materia, modalidad (presencial, en línea o híbrida) y campus.</p>
+      <div className="con-lateral con-lateral-derecha">
+        {/* Recientes */}
+        <div className="panel resultados">
+          <div className="panel-encabezado">
+            <h2 className="panel-titulo">Publicadas recientemente</h2>
+            <Link to="/tutorias">Ver todas</Link>
+          </div>
+
+          {cargando ? (
+            <p className="panel-vacio">Cargando…</p>
+          ) : tutorias.length === 0 ? (
+            <p className="panel-vacio">
+              Todavía no hay tutorías. <Link to="/tutorias/nueva">Publica la primera</Link>.
+            </p>
+          ) : (
+            <div className="lista-filas">
+              {tutorias.slice(0, 5).map((t) => <TutoriaCard key={t._id} tutoria={t} />)}
+            </div>
+          )}
         </div>
-        <div className="card">
-          <h3>📚 Publica tu tutoría</h3>
-          <p className="muted">Crea tu cuenta y comparte lo que sabes: horario, cupo, costo y contacto.</p>
-        </div>
-        <div className="card">
-          <h3>🛡️ Contenido moderado</h3>
-          <p className="muted">Un administrador puede retirar publicaciones que no cumplan las reglas.</p>
-        </div>
+
+        {/* Lateral */}
+        <aside className="lateral">
+          <div className="panel">
+            <h2 className="panel-titulo">Cómo funciona</h2>
+            <ol className="pasos">
+              <li><strong>Busca</strong> por materia, modalidad o campus.</li>
+              <li><strong>Revisa</strong> horario, cupo y costo de la tutoría.</li>
+              <li><strong>Contacta</strong> al tutor por correo o WhatsApp.</li>
+            </ol>
+          </div>
+
+          <div className="panel">
+            <h2 className="panel-titulo">¿Dominas una materia?</h2>
+            <p className="muted">Crea tu cuenta y publica tu tutoría. Un administrador modera las publicaciones.</p>
+            <Link to="/tutorias/nueva" className="btn btn-primary btn-bloque">Publicar tutoría</Link>
+          </div>
+
+          <p className={`api-status api-${api}`}>
+            <span className="punto" /> {textoApi[api]}
+          </p>
+        </aside>
       </div>
     </section>
   );

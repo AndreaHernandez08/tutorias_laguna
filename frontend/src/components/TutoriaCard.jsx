@@ -1,23 +1,36 @@
 import { Link } from 'react-router-dom';
 
+const DIAS_CORTOS = {
+  Lunes: 'Lun', Martes: 'Mar', 'Miércoles': 'Mié', Jueves: 'Jue', Viernes: 'Vie', 'Sábado': 'Sáb'
+};
+
+// Fila de la lista de tutorías
 export default function TutoriaCard({ tutoria }) {
+  const dias = tutoria.dias.map((d) => DIAS_CORTOS[d] || d).join(', ');
+
   return (
-    <Link to={`/tutorias/${tutoria._id}`} className="card tutoria-card">
-      <div className="card-tags">
-        <span className="tag">{tutoria.materia}</span>
-        <span className={`tag tag-${tutoria.modalidad === 'En línea' ? 'online' : tutoria.modalidad === 'Híbrida' ? 'hibrida' : 'presencial'}`}>
-          {tutoria.modalidad}
-        </span>
+    <Link to={`/tutorias/${tutoria._id}`} className="fila">
+      <div className="fila-principal">
+        <span className="fila-materia">{tutoria.materia}</span>
+        <span className="fila-titulo">{tutoria.titulo}</span>
+        <span className="fila-tutor">{tutoria.tutorNombre} · {tutoria.campus}</span>
       </div>
-      <h3>{tutoria.titulo}</h3>
-      <p className="muted">
-        {tutoria.tutorNombre} · {tutoria.campus}
-      </p>
-      <p className="card-meta">
-        <span>{tutoria.dias.join(', ')}</span>
-        <span>{tutoria.horario}</span>
-      </p>
-      <p className="precio">{tutoria.costo > 0 ? `$${tutoria.costo} MXN / sesión` : 'Gratis'}</p>
+
+      <div className="fila-dato">
+        <span className="fila-etiqueta">Horario</span>
+        <span>{dias}</span>
+        <span className="fila-sub">{tutoria.horario}</span>
+      </div>
+
+      <div className="fila-dato">
+        <span className="fila-etiqueta">Modalidad</span>
+        <span>{tutoria.modalidad}</span>
+        <span className="fila-sub">Cupo: {tutoria.cupo}</span>
+      </div>
+
+      <div className="fila-costo">
+        {tutoria.costo > 0 ? <>${tutoria.costo}<small> / sesión</small></> : <span className="gratis">Gratis</span>}
+      </div>
     </Link>
   );
 }

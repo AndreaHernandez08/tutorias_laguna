@@ -1,0 +1,122 @@
+{
+  "info": {
+    "name": "Tutorías Laguna API",
+    "description": "Colección para probar la API. Cambia la variable baseUrl a la IP de OCI (http://IP/api) para probar en producción. Login guarda el token automáticamente.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000/api" },
+    { "key": "token", "value": "" },
+    { "key": "tutoriaId", "value": "" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "Health",
+      "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{baseUrl}}/health" }
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Registro",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"nombre\": \"Estudiante Prueba\",\n  \"email\": \"prueba@correo.com\",\n  \"password\": \"123456\"\n}" },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "Login (guarda token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["const r = pm.response.json();", "if (r.data && r.data.token) pm.collectionVariables.set('token', r.data.token);"] }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"admin@tutorias.mx\",\n  \"password\": \"TU_CONTRASEÑA\"\n}" },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        { "name": "Mi usuario", "request": { "method": "GET", "url": "{{baseUrl}}/auth/me" } }
+      ]
+    },
+    {
+      "name": "Tutorías",
+      "item": [
+        { "name": "Catálogos", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{baseUrl}}/tutorias/catalogos" } },
+        { "name": "Listar todas", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{baseUrl}}/tutorias" } },
+        {
+          "name": "Listar con filtros (materia + modalidad)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tutorias?materia=Bases de Datos&modalidad=Presencial",
+              "host": ["{{baseUrl}}"],
+              "path": ["tutorias"],
+              "query": [
+                { "key": "materia", "value": "Bases de Datos" },
+                { "key": "modalidad", "value": "Presencial" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Listar por campus + búsqueda",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tutorias?campus=ITL Torreón&q=derivadas",
+              "host": ["{{baseUrl}}"],
+              "path": ["tutorias"],
+              "query": [
+                { "key": "campus", "value": "ITL Torreón" },
+                { "key": "q", "value": "derivadas" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Crear (guarda id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "type": "text/javascript", "exec": ["const r = pm.response.json();", "if (r.data && r.data._id) pm.collectionVariables.set('tutoriaId', r.data._id);"] }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titulo\": \"Ecuaciones diferenciales de primer orden\",\n  \"materia\": \"Ecuaciones Diferenciales\",\n  \"modalidad\": \"Presencial\",\n  \"campus\": \"ITL Torreón\",\n  \"tutorNombre\": \"Estudiante Prueba\",\n  \"carrera\": \"Ing. Electrónica\",\n  \"semestre\": 6,\n  \"descripcion\": \"Variables separables, exactas y lineales con ejercicios tipo examen.\",\n  \"dias\": [\"Lunes\", \"Miércoles\"],\n  \"horario\": \"17:00 - 18:30\",\n  \"cupo\": 6,\n  \"costo\": 0,\n  \"contacto\": \"WhatsApp 871 000 0000\"\n}"
+            },
+            "url": "{{baseUrl}}/tutorias"
+          }
+        },
+        { "name": "Detalle", "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{baseUrl}}/tutorias/{{tutoriaId}}" } },
+        {
+          "name": "Actualizar (PUT)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"cupo\": 10,\n  \"horario\": \"18:00 - 19:30\"\n}" },
+            "url": "{{baseUrl}}/tutorias/{{tutoriaId}}"
+          }
+        },
+        { "name": "Eliminar (solo admin)", "request": { "method": "DELETE", "url": "{{baseUrl}}/tutorias/{{tutoriaId}}" } }
+      ]
+    }
+  ]
+}
